@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Тебе письмо</title>
+<style>
+  :root { --pink: #ff6f9c; --pink-soft: #ffc4d6; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; background: #000; color: var(--pink-soft); overflow: hidden; }
+  body {
+    font-family: Consolas, Menlo, "DejaVu Sans Mono", "Courier New", monospace;
+    display: grid; place-items: center;
+    min-height: 100dvh;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #bg {
+    position: fixed; inset: 0; pointer-events: none;
+    font-size: 14px; line-height: 18px; color: #ff6f9c;
+    white-space: pre; overflow: hidden; opacity: .13;
+    mask-image: radial-gradient(ellipse at center, transparent 18%, #000 75%);
+    -webkit-mask-image: radial-gradient(ellipse at center, transparent 18%, #000 75%);
+    transition: opacity .6s ease;
+  }
+  .intro {
+    position: relative; z-index: 2;
+    display: flex; flex-direction: column; align-items: center; gap: 22px;
+    padding: 24px; text-align: center;
+    transition: opacity .55s ease, transform .55s ease, filter .55s ease;
+  }
+  .hint { font-size: 13px; letter-spacing: .12em; color: #b3667f; }
+  .hint .cur { animation: blink 1s steps(1) infinite; }
+  .btn {
+    font: inherit; font-size: clamp(20px, 6vw, 28px); font-weight: 700;
+    color: #fff; background: rgba(255, 60, 120, .08);
+    border: 2px solid var(--pink); border-radius: 16px;
+    padding: 20px 34px; min-height: 64px; cursor: pointer;
+    text-shadow: 0 0 10px var(--pink), 0 0 22px #ff2f6d;
+    box-shadow: 0 0 18px rgba(255, 70, 130, .55), inset 0 0 18px rgba(255, 70, 130, .25);
+    animation: pulse 1.8s ease-in-out infinite;
+    transition: transform .15s ease, background .2s ease;
+    touch-action: manipulation;
+  }
+  .btn:hover { background: rgba(255, 60, 120, .16); }
+  .btn:active { transform: scale(.95); }
+  .btn:focus-visible { outline: 3px solid #fff; outline-offset: 6px; }
+  .btn .h { display: inline-block; margin-left: .35em; animation: beat 1.8s ease-in-out infinite; }
+  .gone { opacity: 0; transform: scale(1.15); filter: blur(6px); pointer-events: none; }
+
+  .stage {
+    position: fixed; inset: 0; z-index: 1;
+    display: grid; place-items: center;
+    opacity: 0; transition: opacity .8s ease; pointer-events: none;
+  }
+  .stage.on { opacity: 1; pointer-events: auto; }
+  video {
+    width: 100%; height: 100%; object-fit: contain; background: #000;
+    max-width: calc(100dvh * 9 / 16 * 1.0001);
+  }
+  .again {
+    position: fixed; left: 50%; bottom: max(28px, env(safe-area-inset-bottom));
+    transform: translateX(-50%); z-index: 3;
+    font: inherit; font-size: 16px; color: var(--pink-soft);
+    background: rgba(0,0,0,.55); border: 1px solid #ff6f9c88; border-radius: 999px;
+    padding: 12px 22px; min-height: 48px; cursor: pointer;
+    opacity: 0; pointer-events: none; transition: opacity .5s ease;
+  }
+  .again.on { opacity: 1; pointer-events: auto; }
+  .again:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+  .status { position: fixed; bottom: 18px; width: 100%; text-align: center; font-size: 12px; color: #b3667f; z-index: 3; }
+
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 18px rgba(255,70,130,.5), inset 0 0 18px rgba(255,70,130,.22); }
+    50% { box-shadow: 0 0 38px rgba(255,70,130,.9), inset 0 0 26px rgba(255,70,130,.4); }
+  }
+  @keyframes beat { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.3); } 30% { transform: scale(1); } 45% { transform: scale(1.18); } }
+  @keyframes blink { 50% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) {
+    .btn, .btn .h, .hint .cur { animation: none; }
+    .intro, .stage { transition-duration: .01s; }
+  }
+</style>
+</head>
+<body>
+  <div id="bg" aria-hidden="true"></div>
+
+  <main class="intro" id="intro">
+    <button class="btn" id="go" type="button">Нажми на меня<span class="h" aria-hidden="true">♥</span></button>
+  </main>
+
+  <div class="stage" id="stage">
+    <video id="vid" src="envelope.mp4" poster="poster.jpg" playsinline webkit-playsinline muted preload="auto"
+           aria-label="Анимация: открывается конверт, из него вылетают сердечки"></video>
+  </div>
+  <button class="again" id="again" type="button">↺ ещё раз</button>
+  <p class="status" id="status" role="status" aria-live="polite"></p>
+
+<script>
+  // drifting background of characters, generated once (cheap: one text node)
+  const bg = document.getElementById('bg');
+  const chars = 'love  .:;=+*xo%#&@ ';
+  function fillBg() {
+    const cols = Math.ceil(innerWidth / 8) + 2, rows = Math.ceil(innerHeight / 18) + 1;
+    let s = '';
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) s += chars[(Math.random() * chars.length) | 0];
+      s += '\n';
+    }
+    bg.textContent = s;
+  }
+  fillBg();
+  addEventListener('resize', fillBg);
+
+  const intro = document.getElementById('intro');
+  const stage = document.getElementById('stage');
+  const vid = document.getElementById('vid');
+  const again = document.getElementById('again');
+  const status = document.getElementById('status');
+
+  async function play() {
+    again.classList.remove('on');
+    vid.currentTime = 0;
+    try {
+      await vid.play();
+      status.textContent = '';
+    } catch (e) {
+      status.textContent = 'Не удалось запустить видео — нажми ещё раз';
+      again.classList.add('on');
+    }
+  }
+
+  document.getElementById('go').addEventListener('click', () => {
+    intro.classList.add('gone');
+    bg.style.opacity = '0';
+    stage.classList.add('on');
+    play();
+  });
+  again.addEventListener('click', play);
+  vid.addEventListener('waiting', () => { status.textContent = 'загрузка…'; });
+  vid.addEventListener('playing', () => { status.textContent = ''; });
+  vid.addEventListener('error', () => { status.textContent = 'Видео не загрузилось. Проверь, что телефон в той же Wi-Fi сети.'; });
+  vid.addEventListener('ended', () => { again.classList.add('on'); again.focus({ preventScroll: true }); });
+</script>
+</body>
+</html>
